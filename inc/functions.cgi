@@ -148,6 +148,7 @@ IncreaseVersion(){
 }
 
 CloneRepository(){
+	local clone_output
 	umask 0002
 
 	eval `ssh-agent` &>/dev/null
@@ -170,9 +171,10 @@ CloneRepository(){
 
 	# Clone with a depth of 5 commits for the specified branch
 	OutputLog "Cloning repository branch $GIT_BRANCH from $repo_url to $build_dir_path with depth 5"
-	if ! git clone --branch "$GIT_BRANCH" --single-branch --depth 5 "$repo_url" "$build_dir_path" 2> /tmp/git_error.log; then
-		OutputLog "Git clone failed. Reason: $(cat /tmp/git_error.log)"
-		exit 1
+	if ! clone_output=$(git clone --branch "$GIT_BRANCH" --single-branch --depth 5 "$repo_url" "$build_dir_path" 2>&1); then
+		OutputLog "Git clone failed. Reason: $clone_output"
+		eval "$(ssh-agent -k)" >/dev/null
+		return 1
 	fi
 
 	OutputLog "Repository cloned successfully with depth 5."
