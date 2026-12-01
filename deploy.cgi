@@ -26,7 +26,7 @@ elif [ -n "$HTTP_X_EVENT_KEY" ] && [ "$HTTP_X_EVENT_KEY" = "repo:push" ]; then
 	platform="bitbucket"
 	commit_hash=$(echo "$POST" | jq -r '.push.changes[0].new.target.hash')
 	full_name=$(echo "$POST" | jq -r '.repository.full_name')
-	repo_url="git@bitbucket.org:${full_name}.git"
+	repo_url="git@ssh.bitbucket.org:${full_name}.git"
 elif [ -n "$HTTP_X_GITHUB_EVENT" ] && [ "$HTTP_X_GITHUB_EVENT" = "push" ]; then
 	platform="github"
 	commit_hash=$(echo "$POST" | jq -r '.after')
@@ -42,6 +42,7 @@ IS_COMMITS=$(GetCommitsCount "$POST" "$platform")
 
 if [ "$IS_COMMITS" -gt 0 ]; then
 	DEPLOY_START_TS=$(date +%s)
+	DEPLOY_LOG_URL="$PROJECT_DOMAIN/log.viewer/view/0/auto.deploy.log"
 
 	if [ -f "$local_path/notifs/$NOTIF_ENGINE.cgi" ]; then
 		source "$local_path/notifs/$NOTIF_ENGINE.cgi"
@@ -54,7 +55,11 @@ if [ "$IS_COMMITS" -gt 0 ]; then
 	cat "$ENV_LOG"
 	rm -f "$ENV_LOG"
 
-	CloneRepository
+	if ! CloneRepository; then
+		DEPLOY_DURATION=$(( $(date +%s) - DEPLOY_START_TS ))
+		notif_deploy_result "FAILED" "$DEPLOY_DURATION" "$DEPLOY_LOG_URL"
+		exit 1
+	fi
 
 	cd "$build_dir_path"
 
@@ -118,7 +123,6 @@ if [ "$IS_COMMITS" -gt 0 ]; then
 	DEPLOY_END_TS=$(date +%s)
 	DEPLOY_DURATION=$((DEPLOY_END_TS - DEPLOY_START_TS))
 
-	DEPLOY_LOG_URL="$PROJECT_DOMAIN/log.viewer/view/0/auto.deploy.log"
 	notif_deploy_result "SUCCEEDED" "$DEPLOY_DURATION" "$DEPLOY_LOG_URL"
 
 	OutputLog ""
